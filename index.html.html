@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hot/Cold Vibe Explorer - Multi-Level</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background: linear-gradient(135deg, #1a0b2e 0%, #2d1b4e 100%);
+            color: white;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden; 
+            cursor: none;
+        }
+
+        /* TOP UI: Level and Message */
+        #top-ui {
+            position: absolute;
+            top: 30px; 
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        #level-indicator {
+            font-size: 0.75em;
+            color: rgba(255, 255, 255, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 8px;
+        }
+
+        #message {
+            font-size: 1.3em;
+            text-shadow: 0 0 10px black;
+            transition: all 0.3s ease;
+        }
+
+        #cursor-glow {
+            position: absolute;
+            width: 300px; 
+            height: 300px;
+            border-radius: 50%;
+            pointer-events: none;
+            transform: translate(-50%, -50%); 
+            filter: blur(60px); 
+            z-index: 1;
+        }
+
+        /* 1. THICK TRAIL DOTS */
+        .trail-dot {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            z-index: 2;
+            /* This blur makes the dots blend together into a thick, smooth line */
+            filter: blur(12px); 
+        }
+
+        /* Power-up orbs (Hidden by default for Torch effect) */
+        .powerup {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: none;
+            z-index: 4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5em;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 30px rgba(255,255,255,0.5);
+            opacity: 0; 
+            transition: opacity 0.4s ease; 
+        }
+
+        .powerup.revealed {
+            opacity: 1; 
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.2); }
+        }
+
+        .powerup.compass { background: radial-gradient(circle, #4a90e2, #1a5276); }
+        .powerup.magnet { background: radial-gradient(circle, #e74c3c, #922b21); }
+        .powerup.trail { background: radial-gradient(circle, #2ecc71, #1e8449); }
+
+        /* Compass arrow */
+        #compass-arrow {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: #4a90e2;
+            clip-path: polygon(100% 50%, 0 0, 0 100%); 
+            transform-origin: center center;
+            z-index: 3;
+            filter: drop-shadow(0 0 10px #4a90e2);
+            display: none;
+            pointer-events: none;
+        }
+
+        /* GLASSMORPHISM OVERLAY */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            padding: 50px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            max-width: 500px;
+        }
+
+        .glass-card h1 {
+            margin: 0 0 15px 0;
+            font-size: 3em;
+            background: linear-gradient(to right, #fff, #d4a5ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .glass-card p {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.1em;
+            margin: 15px 0;
+            line-height: 1.6;
+        }
+
+        .btn-main {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 18px 50px;
+            font-size: 1.3em;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 10px 30px rgba(245, 87, 108, 0.4);
+        }
+
+        .btn-main:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(245, 87, 108, 0.6);
+        }
+
+        .emoji {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .powerup-info {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            font-size: 0.9em;
+        }
+
+        .powerup-item {
+            text-align: center;
+            padding: 10px;
+        }
+
+        .powerup-icon {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="top-ui">
+        <div id="level-indicator">Level 1</div>
+        <div id="message">Find the hidden vibe...</div>
+    </div>
+
+    <div id="cursor-glow"></div>
+    <div id="compass-arrow"></div>
+
+    <!-- HOME SCREEN -->
+    <div id="home-screen" class="overlay">
+        <div class="glass-card">
+            <div class="emoji">🎯</div>
+            <h1>Hot & Cold</h1>
+            <p>Find the hidden treasure across 15 levels.<br>Use your glow to reveal power-ups in the dark!</p>
+            
+            <div class="powerup-info">
+                <div class="powerup-item">
+                    <div class="powerup-icon">🧭</div>
+                    <div>Compass<br><small>Points to treasure</small></div>
+                </div>
+                <div class="powerup-item">
+                    <div class="powerup-icon">🧲</div>
+                    <div>Magnet<br><small>Bigger red zone</small></div>
+                </div>
+                <div class="powerup-item">
+                    <div class="powerup-icon">👣</div>
+                    <div>Trail<br><small>See your path</small></div>
+                </div>
+            </div>
+            
+            <button id="start-btn" class="btn-main">Start Game</button>
+        </div>
+    </div>
+
+    <!-- WIN SCREEN -->
+    <div id="win-screen" class="overlay hidden">
+        <div class="glass-card">
+            <div class="emoji"></div>
+            <h1>Level Complete!</h1>
+            <p id="win-message">Great job!</p>
+            <button id="next-level-btn" class="btn-main">Next Level</button>
+        </div>
+    </div>
+
+    <!-- GAME OVER SCREEN -->
+    <div id="game-over-screen" class="overlay hidden">
+        <div class="glass-card">
+            <div class="emoji">🏆</div>
+            <h1>You Won!</h1>
+            <p>You completed all 15 levels!<br>You're a vibe master!</p>
+            <button id="restart-btn" class="btn-main">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // GAME STATE
+        let currentLevel = 1;
+        const maxLevels = 15;
+        let isPlaying = false; 
+        let treasureX, treasureY;
+        let currentDistance = 1000;
+        let trailEnabled = false;
+        let magnetActive = false;
+        let compassActive = false;
+        let powerUps = [];
+
+        function getRedZoneSize() {
+            return Math.max(15, 50 - (currentLevel - 1) * 2.5);
+        }
+
+        const message = document.getElementById('message');
+        const levelIndicator = document.getElementById('level-indicator');
+        const glow = document.getElementById('cursor-glow');
+        const compass = document.getElementById('compass-arrow');
+        const homeScreen = document.getElementById('home-screen');
+        const winScreen = document.getElementById('win-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+
+        function startGame() {
+            currentLevel = 1;
+            startLevel();
+        }
+
+        function startLevel() {
+            treasureX = Math.random() * (window.innerWidth - 100) + 50;
+            treasureY = Math.random() * (window.innerHeight - 100) + 50;
+            
+            isPlaying = true;
+            trailEnabled = false;
+            magnetActive = false;
+            compassActive = false;
+            
+            // Clear old elements
+            document.querySelectorAll('.powerup').forEach(p => p.remove());
+            document.querySelectorAll('.trail-dot').forEach(t => t.remove());
+            powerUps = [];
+            
+            homeScreen.classList.add('hidden');
+            winScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            compass.style.display = 'none';
+            
+            levelIndicator.innerText = `Level ${currentLevel} / ${maxLevels}`;
+            message.innerText = "Find the hidden treasure...";
+            
+            setTimeout(() => spawnPowerUp(), 2000);
+            if (currentLevel > 3 && Math.random() > 0.4) {
+                setTimeout(() => spawnPowerUp(), 7000);
+            }
+        }
+
+        function spawnPowerUp() {
+            if (!isPlaying) return;
+            
+            const types = ['compass', 'magnet', 'trail'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            
+            const x = Math.random() * (window.innerWidth - 100) + 50;
+            const y = Math.random() * (window.innerHeight - 100) + 50;
+            
+            const powerUpEl = document.createElement('div');
+            powerUpEl.className = `powerup ${type}`;
+            powerUpEl.style.left = x + 'px';
+            powerUpEl.style.top = y + 'px';
+            
+            const emoji = type === 'compass' ? '' : type === 'magnet' ? '' : '👣';
+            powerUpEl.innerHTML = emoji;
+            
+            document.body.appendChild(powerUpEl);
+            powerUps.push({ element: powerUpEl, type: type, x: x, y: y });
+            
+            setTimeout(() => {
+                if (powerUpEl.parentElement) {
+                    powerUpEl.remove();
+                    powerUps = powerUps.filter(p => p.element !== powerUpEl);
+                }
+            }, 15000);
+        }
+
+        document.addEventListener('mousedown', function(e) {
+            if (!isPlaying) return;
+            
+            for (let i = powerUps.length - 1; i >= 0; i--) {
+                const powerUp = powerUps[i];
+                const dist = Math.hypot(e.clientX - powerUp.x, e.clientY - powerUp.y);
+                if (dist < 40) {
+                    activatePowerUp(powerUp.type);
+                    powerUp.element.remove();
+                    powerUps.splice(i, 1);
+                }
+            }
+            
+            const redZone = magnetActive ? 150 : getRedZoneSize();
+            if (currentDistance < redZone) {
+                levelComplete();
+            }
+        });
+
+        function activatePowerUp(type) {
+            if (type === 'compass') {
+                compassActive = true;
+                compass.style.display = 'block';
+                message.innerText = '🧭 Compass Active!';
+                setTimeout(() => {
+                    compassActive = false;
+                    compass.style.display = 'none';
+                    message.innerText = "Find the hidden treasure...";
+                }, 10000);
+            } else if (type === 'magnet') {
+                magnetActive = true;
+                message.innerText = '🧲 Magnet Active! Bigger red zone!';
+                setTimeout(() => {
+                    magnetActive = false;
+                    message.innerText = "Find the hidden treasure...";
+                }, 5000);
+            } else if (type === 'trail') {
+                trailEnabled = true;
+                message.innerText = '👣 Trail Active!';
+                setTimeout(() => {
+                    trailEnabled = false;
+                    message.innerText = "Find the hidden treasure...";
+                }, 10000);
+            }
+        }
+
+        function levelComplete() {
+            isPlaying = false;
+            
+            if (currentLevel >= maxLevels) {
+                gameOverScreen.classList.remove('hidden');
+            } else {
+                currentLevel++;
+                document.getElementById('win-message').innerText = `Level ${currentLevel - 1} cleared!`;
+                winScreen.classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('next-level-btn').addEventListener('click', startLevel);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+
+        document.addEventListener('mousemove', function(event) {
+            glow.style.left = event.clientX + 'px';
+            glow.style.top = event.clientY + 'px';
+            
+            powerUps.forEach(powerUp => {
+                const distToPowerUp = Math.hypot(event.clientX - powerUp.x, event.clientY - powerUp.y);
+                if (distToPowerUp < 150) {
+                    powerUp.element.classList.add('revealed');
+                } else {
+                    powerUp.element.classList.remove('revealed');
+                }
+            });
+
+            // 2. DRAW THICK TRAIL
+            if (trailEnabled && isPlaying) {
+                updateTrail(event.clientX, event.clientY);
+            }
+
+            if (!isPlaying) return; 
+
+            currentDistance = Math.hypot(event.clientX - treasureX, event.clientY - treasureY);
+            if (currentDistance > 1000) currentDistance = 1000;
+
+            let hue = (currentDistance / 1000) * 240;
+            
+            const redZone = magnetActive ? 150 : getRedZoneSize();
+            const inRedZone = currentDistance < redZone;
+            
+            glow.style.background = `radial-gradient(circle, hsla(${hue}, 100%, 50%, 0.8) 0%, transparent 70%)`;
+
+            if (inRedZone) {
+                message.innerText = "🔥 CLICK NOW! ";
+                glow.style.background = `radial-gradient(circle, hsla(0, 100%, 60%, 1) 0%, transparent 70%)`;
+            } else if (currentDistance < 150) {
+                message.innerText = "Getting warmer...";
+            } else if (currentDistance > 800) {
+                message.innerText = "🥶 Freezing cold!";
+            } else {
+                message.innerText = "Find the hidden treasure...";
+            }
+            
+            if (compassActive) {
+                const dx = treasureX - event.clientX;
+                const dy = treasureY - event.clientY;
+                const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                
+                compass.style.display = 'block';
+                compass.style.left = event.clientX + 'px';
+                compass.style.top = event.clientY + 'px';
+                compass.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+            }
+        });
+
+        // 2. THICK, PERMANENT TRAIL LOGIC
+        let lastTrailX = 0;
+        let lastTrailY = 0;
+
+        function updateTrail(x, y) {
+            // Optimization: Only draw a new dot if the mouse has moved at least 15px
+            // This keeps the line smooth and prevents the browser from lagging!
+            const distFromLast = Math.hypot(x - lastTrailX, y - lastTrailY);
+            if (distFromLast < 15) return; 
+
+            lastTrailX = x;
+            lastTrailY = y;
+
+            const dot = document.createElement('div');
+            dot.className = 'trail-dot';
+            dot.style.left = x + 'px';
+            dot.style.top = y + 'px';
+            
+            // 1. THICK SIZE (Matches the vibe of the glow)
+            const size = 40; 
+            dot.style.width = size + 'px';
+            dot.style.height = size + 'px';
+            
+            // Color based on temperature (Static, no fading!)
+            const hue = (currentDistance / 1000) * 240;
+            dot.style.background = `hsla(${hue}, 100%, 50%, 0.6)`;
+            
+            document.body.appendChild(dot);
+        }
+    </script>
+</body>
+</html>
